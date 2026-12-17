@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>弧度視覺實驗室 | Radian Visual Lab</title>
+  <style>
+    /* ============================================================
+       1. DESIGN TOKENS & RESET (Zero External Dependencies)
+    ============================================================ */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-light: #94a3b8;
+
+      /* Semantic Math Colors */
+      --c-amber: #f59e0b;       /* Radius r */
+      --c-amber-dark: #b45309;
+      --c-amber-soft: #fffbeb;
+      --c-amber-border: #fde68a;
+
+      --c-indigo: #4f46e5;      /* Arc Length s & Radian θ */
+      --c-indigo-soft: #eef2ff;
+      --c-indigo-border: #c7d2fe;
+
+      --c-emerald: #10b981;     /* Exact π milestones & sliver */
+      --c-emerald-dark: #047857;
+      --c-emerald-soft: #ecfdf5;
+      --c-emerald-border: #a7f3d0;
+
+      --c-rose: #e11d48;        /* sin(θ) height in calculus comparison */
+      --c-rose-soft: #fff1f2;
+      --c-rose-border: #fecdd3;
+
+      --radius-lg: 16px;
+      --radius-md: 11px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .hidden { display: none !important; }
+
+    /* Clean HTML Fraction */
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 4px;
+      line-height: 1.15;
+    }
+    .frac .num {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 5px 2px;
+      text-align: center;
+    }
+    .frac .den {
+      padding: 2px 5px 0;
+      text-align: center;
+    }
+
+    /* ============================================================
+       2. HEADER
+    ============================================================ */
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--c-amber), var(--c-indigo));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand .subtitle {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .header-formula-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 6px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* ============================================================
+       3. RESPONSIVE 2-COLUMN WORKSPACE
+    ============================================================ */
+    main {
+      flex: 1;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .col-left, .col-right {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    /* ============================================================
+       4. LEFT COLUMN: CANVAS, ANIMATION BAR, RULER & PRESETS
+    ============================================================ */
+    .canvas-toolbar {
+      padding: 10px 14px;
+      background: var(--bg-page);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .anim-btns {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      border: none;
+      background: var(--c-indigo);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s;
+      box-shadow: 0 1px 3px rgba(79, 70, 229, 0.25);
+    }
+    .btn-primary:hover { background: #4338ca; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .btn-emerald {
+      border: 1px solid var(--c-emerald-border);
+      background: var(--c-emerald-soft);
+      color: var(--c-emerald-dark);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s;
+    }
+    .btn-emerald:hover { background: #d1fae5; }
+    .btn-emerald:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .legend-inline {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    #canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 420px;
+      background: #ffffff;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    #canvas-wrapper.dragging { cursor: grabbing; }
+
+    @media (max-width: 640px) {
+      #canvas-wrapper { height: 340px; }
+    }
+
+    #radian-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      font-size: 11px;
+      color: var(--ink-light);
+      background: rgba(255, 255, 255, 0.92);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+
+    /* Straightened Arc vs Radius Comparison Bar */
+    .ruler-section {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-page);
+    }
+
+    .ruler-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .ruler-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .ruler-formula {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--c-indigo);
+      background: var(--c-indigo-soft);
+      border: 1px solid var(--c-indigo-border);
+      padding: 2px 9px;
+      border-radius: 7px;
+    }
+
+    #ruler-canvas-wrap {
+      width: 100%;
+      height: 86px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    #ruler-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Presets Card */
+    .presets-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preset-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-group-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      min-width: 115px;
+    }
+
+    .preset-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-page);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .preset-btn:hover {
+      border-color: var(--c-indigo);
+      background: var(--c-indigo-soft);
+      color: var(--c-indigo);
+    }
+    .preset-btn.pi-btn {
+      border-color: var(--c-emerald-border);
+      background: var(--c-emerald-soft);
+      color: var(--c-emerald-dark);
+    }
+    .preset-btn.pi-btn:hover {
+      background: #d1fae5;
+    }
+
+    /* ============================================================
+       5. RIGHT COLUMN: SLIDERS, METRICS & 3 CONCEPT TABS
+    ============================================================ */
+    .panel-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .slider-card {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .slider-card.indigo { background: var(--c-indigo-soft); border-color: var(--c-indigo-border); }
+    .slider-card.amber { background: var(--c-amber-soft); border-color: var(--c-amber-border); }
+
+    .slider-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slider-name {
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .slider-readout {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 2px 8px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+      transition: transform 0.1s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    .range-indigo::-webkit-slider-thumb { background: var(--c-indigo); }
+    .range-amber::-webkit-slider-thumb { background: var(--c-amber); }
+
+    .scale-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--c-amber-dark);
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid var(--c-amber-border);
+      padding: 4px 8px;
+      border-radius: 7px;
+    }
+
+    /* Key Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .metric-box {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .metric-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    /* 3 Concept Tabs */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 6px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.25;
+      transition: all 0.14s;
+    }
+    .tab-btn span {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+    .tab-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.6); }
+    .tab-btn.active {
+      background: #fff;
+      color: var(--c-indigo);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .tab-content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .info-box {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 12.5px;
+    }
+
+    .live-fraction-card {
+      background: var(--c-indigo-soft);
+      border: 1px solid var(--c-indigo-border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 500px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
+    .compare-card {
+      border-radius: 10px;
+      padding: 10px 11px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+    }
+    .compare-card.rad { background: var(--c-emerald-soft); border-color: var(--c-emerald-border); }
+    .compare-card.deg { background: var(--bg-page); border-color: var(--border); }
+
+    /* Calculus Table */
+    .calc-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .toggle-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--c-rose);
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle-switch input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--c-rose);
+      cursor: pointer;
+    }
+
+    .btn-small-angle {
+      border: 1px solid var(--c-rose-border);
+      background: var(--c-rose-soft);
+      color: var(--c-rose);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-small-angle:hover { background: #ffe4e6; }
+
+    table.calc-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .calc-table th, .calc-table td {
+      padding: 8px 9px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    .calc-table th:first-child, .calc-table td:first-child {
+      text-align: left;
+    }
+    .calc-table th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--ink-muted);
+      font-size: 11px;
+    }
+    .calc-table tr:last-child td { border-bottom: none; }
+
+    .highlight-ratio {
+      color: var(--c-emerald-dark);
+      font-weight: 700;
+      background: var(--c-emerald-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* Mental Drill */
+    .drill-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .drill-prompt {
+      background: #0f172a;
+      color: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .drill-prompt .q-label {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .drill-prompt .q-main {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: #fcd34d;
+    }
+
+    .drill-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .drill-opt-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      padding: 11px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .drill-opt-btn:hover:not(:disabled) {
+      border-color: var(--c-indigo);
+      background: var(--c-indigo-soft);
+      color: var(--c-indigo);
+    }
+    .drill-opt-btn.correct {
+      background: var(--c-emerald-soft);
+      border-color: var(--c-emerald);
+      color: var(--c-emerald-dark);
+    }
+    .drill-opt-btn.wrong {
+      background: var(--c-rose-soft);
+      border-color: var(--c-rose);
+      color: var(--c-rose);
+    }
+
+    .drill-feedback {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .drill-feedback.ok { background: var(--c-emerald-soft); border: 1px solid var(--c-emerald-border); color: #065f46; }
+    .drill-feedback.err { background: var(--c-rose-soft); border: 1px solid var(--c-rose-border); color: #9f1239; }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       HEADER
+  ============================================================ -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">rad</div>
+        <div>
+          <h1>弧度視覺實驗室 <span style="font-weight: 500; color: var(--ink-muted); font-size: 13.5px;">Radian Visual Lab</span></h1>
+          <div class="subtitle">用半徑 r 量度圓周弧長 s · 徹底理解為何 180° = π rad</div>
+        </div>
+      </div>
+
+      <div class="header-formula-pill mono">
+        <span style="color: #a5b4fc;">θ</span> =
+        <span style="color: #93c5fd;">s</span> / <span style="color: #fcd34d;">r</span>
+        <span style="color: #475569;">|</span>
+        <span style="color: #6ee7b7;">π rad = 180°</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       MAIN WORKSPACE
+  ============================================================ -->
+  <main>
+    <!-- LEFT COLUMN: MAIN CIRCLE CANVAS + RULER + PRESETS -->
+    <div class="col-left">
+      <section class="card">
+        <!-- Animation Toolbar -->
+        <div class="canvas-toolbar">
+          <div class="anim-btns">
+            <button id="btn-anim-1rad" class="btn-primary">▶ 動畫演示：將半徑貼上圓周 (1 rad)</button>
+            <button id="btn-anim-pi" class="btn-emerald">↻ 繞滿半圓 (π ≈ 3.14r)</button>
+          </div>
+          <div class="legend-inline">
+            <span><span class="dot" style="background: var(--c-amber);"></span>半徑 r</span>
+            <span><span class="dot" style="background: var(--c-indigo);"></span>弧長 s</span>
+            <span><span class="dot" style="background: var(--c-emerald);"></span>π 餘數縫隙</span>
+          </div>
+        </div>
+
+        <!-- Main HiDPI Canvas -->
+        <div id="canvas-wrapper">
+          <canvas id="radian-canvas"></canvas>
+          <div class="canvas-hint">提示：可直接拖曳圓周上的點 P 改變角度 θ</div>
+        </div>
+
+        <!-- Straightened Arc vs Radius Comparison Bar -->
+        <div class="ruler-section">
+          <div class="ruler-header">
+            <div class="ruler-title">📏 拉直弧長對照尺 <span style="font-weight: 500; color: var(--ink-muted); font-size: 11.5px;">Straightened Arc s vs. Radius r</span></div>
+            <div id="ruler-ratio-pill" class="ruler-formula mono">θ = s / r = 1.000 rad</div>
+          </div>
+          <div id="ruler-canvas-wrap">
+            <canvas id="ruler-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Presets Card -->
+      <section class="card presets-body">
+        <div class="preset-group">
+          <span class="preset-group-label">整數半徑 Whole Radii：</span>
+          <button class="preset-btn" data-rad="1">1 rad</button>
+          <button class="preset-btn" data-rad="2">2 rad</button>
+          <button class="preset-btn" data-rad="3">3 rad</button>
+          <button class="preset-btn pi-btn" data-rad="3.14159265359">π rad (3.14...)</button>
+          <button class="preset-btn pi-btn" data-rad="6.28318530718">2π rad (6.28...)</button>
+        </div>
+        <div class="preset-group">
+          <span class="preset-group-label">特殊角 Special Angles：</span>
+          <button class="preset-btn" data-rad="0.5235987756">π/6 (30°)</button>
+          <button class="preset-btn" data-rad="0.7853981634">π/4 (45°)</button>
+          <button class="preset-btn" data-rad="1.0471975512">π/3 (60°)</button>
+          <button class="preset-btn" data-rad="1.5707963268">π/2 (90°)</button>
+          <button class="preset-btn" data-rad="4.7123889804">3π/2 (270°)</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: SLIDERS, METRICS & 3 CONCEPT TABS -->
+    <aside class="col-right">
+      <!-- Sliders & Live Key Metrics -->
+      <section class="card panel-body">
+        <!-- Angle Slider -->
+        <div class="slider-card indigo">
+          <div class="slider-top">
+            <span class="slider-name" style="color: #3730a3;">角度 Angle <span class="mono">θ</span></span>
+            <span id="readout-theta" class="slider-readout" style="color: var(--c-indigo);">1.000 rad (57.30°)</span>
+          </div>
+          <input id="slider-theta" type="range" min="0" max="6.2831853" step="0.005" value="1" class="range-indigo" />
+        </div>
+
+        <!-- Radius Slider -->
+        <div class="slider-card amber">
+          <div class="slider-top">
+            <span class="slider-name" style="color: var(--c-amber-dark);">半徑 Radius <span class="mono">r</span></span>
+            <span id="readout-r" class="slider-readout" style="color: var(--c-amber-dark);">2.0 單位</span>
+          </div>
+          <input id="slider-r" type="range" min="1.0" max="4.0" step="0.1" value="2.0" class="range-amber" />
+          <div class="scale-badge">✨ 改變半徑 r，弧度 θ = s/r 保持不變！(Scale Invariant)</div>
+        </div>
+
+        <!-- Live Key Metrics Bar -->
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">弧度 Radian (θ)</div>
+            <div id="m-rad" class="metric-val" style="color: var(--c-indigo);">1.000 rad</div>
+            <div id="m-pi" class="metric-sub">≈ 0.318 π</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">角度 Degree (°)</div>
+            <div id="m-deg" class="metric-val">57.30°</div>
+            <div class="metric-sub">1 rad ≈ 57.2958°</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">弧長 Arc Length (s = rθ)</div>
+            <div id="m-arc" class="metric-val" style="color: var(--c-indigo);">2.000</div>
+            <div id="m-arc-sub" class="metric-sub">r × θ</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">扇形面積 Area (½r²θ)</div>
+            <div id="m-area" class="metric-val" style="color: var(--c-emerald-dark);">2.000</div>
+            <div class="metric-sub">0.5 × r² × θ</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 Interactive Concept Tabs -->
+      <section class="card">
+        <div class="tabs-bar" role="tablist">
+          <button class="tab-btn active" data-tab="def">📐 定義與比例<span>Definition &amp; Ratio</span></button>
+          <button class="tab-btn" data-tab="calc">📈 微積分驗證<span>sin θ ≈ θ</span></button>
+          <button class="tab-btn" data-tab="drill">⚡ 心算換算練習<span>π = 180° Drill</span></button>
+        </div>
+
+        <!-- TAB 1: DEFINITION & RATIO -->
+        <div id="tab-def" class="tab-content">
+          <div id="live-frac-card" class="live-fraction-card"></div>
+
+          <div class="compare-grid">
+            <div class="compare-card rad">
+              <div style="font-weight: 700; color: var(--c-emerald-dark); margin-bottom: 5px;">✅ 弧度公式 (極簡自然)</div>
+              <div class="mono" style="font-size: 12px; line-height: 1.7;">
+                弧長：<strong>s = rθ</strong><br />
+                面積：<strong>A = ½ r²θ</strong>
+              </div>
+            </div>
+            <div class="compare-card deg">
+              <div style="font-weight: 700; color: var(--ink-muted); margin-bottom: 5px;">❌ 角度公式 (多出常數)</div>
+              <div class="mono" style="font-size: 11.5px; line-height: 1.7; color: var(--ink-muted);">
+                s = 2πr · (deg / 360°)<br />
+                A = πr² · (deg / 360°)
+              </div>
+            </div>
+          </div>
+
+          <div class="info-box">
+            <strong>為何弧度是「無量綱純實數」(Dimensionless)？</strong><br />
+            <span style="color: var(--ink-muted);">
+              因為 <span class="mono">θ = s / r</span> 是「長度 ÷ 長度」，單位（如 cm、m）會互相約掉！因此弧度本質上是一個純實數，可以直接代入大學微積分與程式語言函數（如 <span class="mono">Math.sin(x)</span>）。
+            </span>
+          </div>
+        </div>
+
+        <!-- TAB 2: CALCULUS VERIFICATION (sin θ ≈ θ) -->
+        <div id="tab-calc" class="tab-content hidden">
+          <div class="calc-controls">
+            <label class="toggle-switch">
+              <input type="checkbox" id="chk-sin-overlay" />
+              在主圓顯示 sin(θ) 高度 (Rose)
+            </label>
+            <button id="btn-small-angle" class="btn-small-angle">設為小角度 0.15 rad</button>
+          </div>
+
+          <table class="calc-table mono">
+            <thead>
+              <tr>
+                <th>單位制 Mode</th>
+                <th>輸入值</th>
+                <th>sin(角)</th>
+                <th>sin(角) / 輸入值</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-weight: 700; color: var(--c-indigo);">弧度 Radian</td>
+                <td id="c-rad-in">1.0000</td>
+                <td id="c-rad-sin">0.8415</td>
+                <td><span id="c-rad-ratio" class="highlight-ratio">0.8415</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight: 700; color: var(--ink-muted);">角度 Degree</td>
+                <td id="c-deg-in">57.30°</td>
+                <td id="c-deg-sin">0.8415</td>
+                <td id="c-deg-ratio" style="color: var(--ink-muted);">0.01469</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="info-box" style="background: var(--c-rose-soft); border-color: var(--c-rose-border); color: #881337;">
+            <strong>關鍵結論：為何微積分必須用弧度？</strong><br />
+            當 <span class="mono">θ → 0</span> 時，只有在<strong>弧度制</strong>下，紅線高度 <span class="mono">sin(θ)</span> 與藍弧長度 <span class="mono">θ</span> 幾乎重合，令 <span class="mono">lim (sin θ / θ) = 1</span>，這才推導出優雅的導數公式 <strong>d/dx (sin x) = cos x</strong>（角度制會卡在 <span class="mono">π/180 ≈ 0.01745</span>）。
+          </div>
+        </div>
+
+        <!-- TAB 3: MENTAL DRILL (π = 180°) -->
+        <div id="tab-drill" class="tab-content hidden">
+          <div class="drill-header">
+            <span>錨點心算：記住 <span class="mono" style="color: var(--c-emerald-dark);">π = 180°</span></span>
+            <span style="color: var(--c-indigo);">得分 Score: <span id="drill-score" class="mono">0 / 0</span></span>
+          </div>
+
+          <div class="drill-prompt">
+            <div id="drill-q-label" class="q-label">將以下角度換算為弧度 (Convert to Radians)</div>
+            <div id="drill-q-main" class="q-main">120°</div>
+          </div>
+
+          <div id="drill-options" class="drill-options"></div>
+
+          <div id="drill-feedback" class="drill-feedback hidden"></div>
+
+          <button id="drill-next-btn" class="btn-primary" style="justify-content: center;">↻ 下一題 Next Question</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    /* ============================================================
+       1. APPLICATION STATE
+    ============================================================ */
+    const TWO_PI = Math.PI * 2;
+
+    const state = {
+      theta: 1.0,           // Current angle in radians [0, 2π]
+      r: 2.0,               // Radius in units [1.0, 4.0]
+      showSinOverlay: false,
+      isDragging: false,
+      // Animation state
+      animMode: null,       // null | 'wrap1' | 'wrapPi'
+      animStart: 0,
+      animProgress: 0,      // 0..1
+      // Mental Drill state
+      drillScore: 0,
+      drillTotal: 0,
+      drillAnswered: false,
+      currentDrill: null
+    };
+
+    const canvas = document.getElementById('radian-canvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    const rulerCanvas = document.getElementById('ruler-canvas');
+    const rCtx = rulerCanvas.getContext('2d');
+    const rulerWrap = document.getElementById('ruler-canvas-wrap');
+
+    const sliderTheta = document.getElementById('slider-theta');
+    const sliderR = document.getElementById('slider-r');
+    const btnAnim1 = document.getElementById('btn-anim-1rad');
+    const btnAnimPi = document.getElementById('btn-anim-pi');
+
+    /* ============================================================
+       2. FORMATTING HELPERS
+    ============================================================ */
+    function fmt(n, dec = 3) {
+      if (Math.abs(n) < 1e-9) return (0).toFixed(dec);
+      return n.toFixed(dec);
+    }
+
+    function gcd(a, b) {
+      a = Math.abs(Math.round(a));
+      b = Math.abs(Math.round(b));
+      while (b) { [a, b] = [b, a % b]; }
+      return a || 1;
+    }
+
+    function formatExactPi(val) {
+      if (Math.abs(val) < 1e-4) return '0';
+      const ratio = val / Math.PI;
+      for (const den of [1, 2, 3, 4, 6]) {
+        const num = Math.round(ratio * den);
+        if (Math.abs(ratio - num / den) < 0.004) {
+          if (num === 0) return '0';
+          const g = gcd(num, den);
+          const n = num / g;
+          const d = den / g;
+          const numStr = n === 1 ? 'π' : `${n}π`;
+          return d === 1 ? numStr : `${numStr}/${d}`;
+        }
+      }
+      return `≈ ${(val / Math.PI).toFixed(3)} π`;
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    /* ============================================================
+       3. CANVAS RESIZE & DRAWING HELPERS
+    ============================================================ */
+    function resizeAllCanvases() {
+      const dpr = window.devicePixelRatio || 1;
+
+      const rect = wrapper.getBoundingClientRect();
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const rRect = rulerWrap.getBoundingClientRect();
+      rulerCanvas.width = Math.round(rRect.width * dpr);
+      rulerCanvas.height = Math.round(rRect.height * dpr);
+      rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      drawAll();
+    }
+
+    function drawHaloText(context, text, x, y, fill, font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace', align = 'center') {
+      context.save();
+      context.font = font;
+      context.textAlign = align;
+      context.textBaseline = 'middle';
+      context.lineJoin = 'round';
+      context.lineWidth = 4;
+      context.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+      context.strokeText(text, x, y);
+      context.fillStyle = fill;
+      context.fillText(text, x, y);
+      context.restore();
+    }
+
+    function drawPill(context, cx, cy, text, strokeColor, fillColor = '#ffffff', textColor = null) {
+      context.save();
+      context.font = '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      const w = context.measureText(text).width + 14;
+      const h = 21;
+      context.fillStyle = fillColor;
+      context.strokeStyle = strokeColor;
+      context.lineWidth = 1.3;
+      context.beginPath();
+      context.roundRect(cx - w / 2, cy - h / 2, w, h, 6);
+      context.fill();
+      context.stroke();
+      context.fillStyle = textColor || strokeColor;
+      context.fillText(text, cx, cy + 0.5);
+      context.restore();
+    }
+
+    /* ============================================================
+       4. MAIN CIRCLE CANVAS RENDERING
+    ============================================================ */
+    function getCircleMetrics() {
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      // Max visual radius fits cleanly for r = 4.0
+      const maxRpx = Math.min(w, h) * 0.37;
+      const pxPerUnit = maxRpx / 4.0;
+      const rPx = Math.max(state.r * pxPerUnit, 42);
+      return { w, h, cx, cy, rPx, pxPerUnit };
+    }
+
+    function drawMainCanvas() {
+      const { w, h, cx, cy, rPx } = getCircleMetrics();
+      if (w <= 0 || h <= 0) return;
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Subtle Coordinate Axes
+      ctx.save();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(16, cy); ctx.lineTo(w - 16, cy);
+      ctx.moveTo(cx, 16); ctx.lineTo(cx, h - 16);
+      ctx.stroke();
+
+      // Axis degree/pi reference ticks on circle perimeter
+      const axisMarks = [
+        { ang: 0, lbl: '0' },
+        { ang: Math.PI / 2, lbl: 'π/2 (90°)' },
+        { ang: Math.PI, lbl: 'π (180°)' },
+        { ang: 1.5 * Math.PI, lbl: '3π/2 (270°)' }
+      ];
+      axisMarks.forEach((m) => {
+        const tx = cx + (rPx + 24) * Math.cos(m.ang);
+        const ty = cy - (rPx + 22) * Math.sin(m.ang);
+        if (m.ang === 0) {
+          drawHaloText(ctx, m.lbl, cx + rPx + 14, cy + 14, '#94a3b8', '600 11px ui-monospace, monospace');
+        } else {
+          drawHaloText(ctx, m.lbl, tx, ty, '#94a3b8', '600 11px ui-monospace, monospace');
+        }
+      });
+      ctx.restore();
+
+      // 2. Circle Outline
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, TWO_PI);
+      ctx.stroke();
+      ctx.restore();
+
+      // Special case: Animate Wrapping 1 Radius (2-Stage Curl Animation)
+      if (state.animMode === 'wrap1') {
+        drawWrap1Animation(cx, cy, rPx);
+        return;
+      }
+
+      const theta = state.theta;
+
+      // 3. Sector Fill (0 to theta)
+      if (theta > 1e-4) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, rPx, 0, -theta, true);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(79, 70, 229, 0.08)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. Radius-Wrapping Segments Visualization (0→1, 1→2, 2→3, 3→4, 4→5, 5→6)
+      const segColors = ['#4f46e5', '#0284c7', '#7c3aed', '#4f46e5', '#0284c7', '#7c3aed'];
+      const fullCount = Math.floor(theta);
+
+      for (let i = 0; i < 6; i++) {
+        const startA = i;
+        const endA = Math.min(theta, i + 1);
+        if (endA <= startA + 1e-4) break;
+
+        ctx.save();
+        ctx.strokeStyle = segColors[i];
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'butt';
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, -startA, -endA, true);
+        ctx.stroke();
+        ctx.restore();
+
+        // Label midpoint of each completed or substantial segment
+        if (endA - startA > 0.35) {
+          const midA = (startA + endA) / 2;
+          const lx = cx + (rPx + 17) * Math.cos(midA);
+          const ly = cy - (rPx + 17) * Math.sin(midA);
+          drawHaloText(ctx, `${i + 1}r`, lx, ly, segColors[i], '700 11.5px ui-monospace, monospace');
+        }
+      }
+
+      // 5. Highlight the famous π sliver (3 → π) and 2π sliver (6 → 2π)
+      if (theta > 3.0) {
+        const sliverEnd = Math.min(theta, Math.PI);
+        ctx.save();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, -3.0, -sliverEnd, true);
+        ctx.stroke();
+        ctx.restore();
+
+        const midS = (3.0 + sliverEnd) / 2;
+        const sx = cx + (rPx + 36) * Math.cos(midS);
+        const sy = cy - (rPx + 26) * Math.sin(midS);
+        if (theta >= Math.PI - 0.02) {
+          drawPill(ctx, sx - 16, sy - 10, '+0.1416r = π', '#10b981', '#ecfdf5', '#047857');
+        }
+      }
+
+      if (theta > 6.0) {
+        const sliver2End = Math.min(theta, TWO_PI);
+        ctx.save();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, -6.0, -sliver2End, true);
+        ctx.stroke();
+        ctx.restore();
+
+        if (theta >= TWO_PI - 0.02) {
+          drawPill(ctx, cx + rPx + 42, cy + 28, '+0.2832r = 2π', '#10b981', '#ecfdf5', '#047857');
+        }
+      }
+
+      // Tick marks at each integer radian 1, 2, 3, 4, 5, 6
+      for (let k = 1; k <= Math.min(fullCount, 6); k++) {
+        const x1 = cx + (rPx - 6) * Math.cos(k);
+        const y1 = cy - (rPx - 6) * Math.sin(k);
+        const x2 = cx + (rPx + 6) * Math.cos(k);
+        const y2 = cy - (rPx + 6) * Math.sin(k);
+        ctx.save();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. Optional Calculus Overlay: sin(θ) vertical Rose line
+      const px = cx + rPx * Math.cos(theta);
+      const py = cy - rPx * Math.sin(theta);
+
+      if (state.showSinOverlay && theta > 1e-4) {
+        ctx.save();
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(px, cy);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        // Right-angle marker at foot (px, cy)
+        const footDist = Math.abs(py - cy);
+        if (footDist > 12) {
+          const sq = 7;
+          const sx = px >= cx ? px - sq : px;
+          const sy = py < cy ? cy - sq : cy;
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(sx, sy, sq, sq);
+        }
+        ctx.restore();
+
+        drawPill(ctx, px + (px >= cx ? 38 : -38), (cy + py) / 2, `sin θ = ${Math.sin(theta).toFixed(3)}`, '#e11d48', '#fff1f2', '#be123c');
+      }
+
+      // 7. Initial Horizontal Radius (Amber, labeled "r")
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + rPx, cy);
+      ctx.stroke();
+      ctx.restore();
+      drawHaloText(ctx, `r = ${state.r.toFixed(1)}`, cx + rPx * 0.5, cy + 16, '#b45309', '700 12px ui-monospace, monospace');
+
+      // 8. Terminal Radius (Indigo/Slate)
+      ctx.save();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.restore();
+
+      // 9. Central Angle Arc θ
+      if (theta > 1e-3) {
+        const arcR = Math.min(28, rPx * 0.35);
+        ctx.save();
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, arcR, 0, -theta, true);
+        ctx.stroke();
+        ctx.restore();
+
+        const midA = Math.min(theta / 2, Math.PI);
+        drawHaloText(ctx, `θ`, cx + (arcR + 12) * Math.cos(midA), cy - (arcR + 12) * Math.sin(midA), '#4f46e5', 'italic 700 13px serif');
+      }
+
+      // Center O
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, TWO_PI);
+      ctx.fill();
+      ctx.restore();
+      drawHaloText(ctx, 'O', cx - 12, cy + 13, '#475569', 'italic 700 12px serif');
+
+      // Draggable Point P
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, 11, 0, TWO_PI);
+      ctx.fillStyle = 'rgba(79, 70, 229, 0.2)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, TWO_PI);
+      ctx.fillStyle = '#4f46e5';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /**
+     * 2-Stage Wrapping Animation for 1 Radian:
+     * Stage 1 (0..0.4): Glowing copy of straight radius pivots to (r, 0) standing vertically tangent.
+     * Stage 2 (0.4..1.0): Straight segment curls smoothly onto the circumference to exactly 1.0 rad.
+     */
+    function drawWrap1Animation(cx, cy, rPx) {
+      const p = state.animProgress;
+
+      // Base horizontal radius
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + rPx, cy);
+      ctx.stroke();
+      ctx.restore();
+      drawHaloText(ctx, `r = ${state.r.toFixed(1)}`, cx + rPx * 0.5, cy + 16, '#b45309');
+
+      if (p < 0.4) {
+        // Stage 1: Pivot straight radius around (cx + rPx, cy) from horizontal to vertical tangent
+        const t1 = easeInOutCubic(p / 0.4);
+        const pivotX = cx + rPx;
+        const pivotY = cy;
+        const ang = Math.PI + (Math.PI / 2) * t1; // π (pointing left to O) -> 3π/2 (pointing straight up)
+        const endX = pivotX + rPx * Math.cos(ang);
+        const endY = pivotY + rPx * Math.sin(ang);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(245, 158, 11, 0.55)';
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pivotX, pivotY);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        ctx.restore();
+
+        drawPill(ctx, cx, 26, '步驟 1：複製一條長度為 r 的半徑並立於圓周切線', '#b45309', '#fffbeb', '#b45309');
+      } else {
+        // Stage 2: Curl straight segment onto circumference
+        const t2 = easeInOutCubic((p - 0.4) / 0.6);
+        const alpha = t2 * 1.0; // Curled angle 0 -> 1.0 rad
+        const remLen = rPx * (1 - t2);
+
+        // Sector growing
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, rPx, 0, -alpha, true);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(79, 70, 229, 0.1)';
+        ctx.fill();
+        ctx.restore();
+
+        // Curled arc portion (Indigo)
+        ctx.save();
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, 0, -alpha, true);
+        ctx.stroke();
+        ctx.restore();
+
+        // Remaining uncurled tangent portion (Glowing Amber)
+        const tx = cx + rPx * Math.cos(alpha);
+        const ty = cy - rPx * Math.sin(alpha);
+        if (remLen > 1) {
+          const ex = tx - remLen * Math.sin(alpha);
+          const ey = ty - remLen * Math.cos(alpha);
+          ctx.save();
+          ctx.shadowColor = 'rgba(245, 158, 11, 0.5)';
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 5.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Terminal radius
+        ctx.save();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.restore();
+
+        drawPill(ctx, cx, 26, '步驟 2：將長度 r 彎曲貼上圓周 → 形成 1 rad (57.30°)', '#4f46e5', '#eef2ff', '#4f46e5');
+      }
+
+      // Center O
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, TWO_PI);
+      ctx.fill();
+    }
+
+    /* ============================================================
+       5. STRAIGHTENED ARC VS. RADIUS COMPARISON RULER
+    ============================================================ */
+    function drawRulerCanvas() {
+      const w = rulerWrap.clientWidth;
+      const h = rulerWrap.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      rCtx.clearRect(0, 0, w, h);
+
+      const padL = 64;
+      const padR = 16;
+      const usableW = Math.max(w - padL - padR, 100);
+      // Scale ruler to always fit 2π radii (≈ 6.283r)
+      const pxPerRad = usableW / 6.45;
+      const theta = state.theta;
+
+      // Top Track: Straightened Arc Length s (broken into 1r chunks)
+      const yArc = 16;
+      const barH = 22;
+      rCtx.font = '700 11px -apple-system, BlinkMacSystemFont, sans-serif';
+      rCtx.fillStyle = '#475569';
+      rCtx.textAlign = 'right';
+      rCtx.textBaseline = 'middle';
+      rCtx.fillText('拉直弧長 s', padL - 8, yArc + barH / 2);
+
+      // Background track
+      rCtx.fillStyle = '#f1f5f9';
+      rCtx.beginPath();
+      rCtx.roundRect(padL, yArc, usableW, barH, 6);
+      rCtx.fill();
+
+      // Draw integer 1r chunks
+      const segColors = ['#4f46e5', '#0284c7', '#7c3aed', '#4f46e5', '#0284c7', '#7c3aed'];
+      for (let i = 0; i < 6; i++) {
+        const s0 = i;
+        const s1 = Math.min(theta, i + 1);
+        if (s1 <= s0 + 1e-4) break;
+        const x0 = padL + s0 * pxPerRad;
+        const bw = (s1 - s0) * pxPerRad;
+        rCtx.fillStyle = segColors[i];
+        rCtx.fillRect(x0, yArc, Math.max(bw - 1, 1), barH);
+        if (bw > 22) {
+          rCtx.fillStyle = '#ffffff';
+          rCtx.font = '700 11px ui-monospace, monospace';
+          rCtx.textAlign = 'center';
+          rCtx.fillText(`${i + 1}r`, x0 + bw / 2, yArc + barH / 2 + 0.5);
+        }
+      }
+
+      // Highlight π sliver (3..π) & 2π sliver (6..2π) on ruler
+      if (theta > 3.0) {
+        const s1 = Math.min(theta, Math.PI);
+        rCtx.fillStyle = '#10b981';
+        rCtx.fillRect(padL + 3 * pxPerRad, yArc, (s1 - 3) * pxPerRad, barH);
+      }
+      if (theta > 6.0) {
+        const s1 = Math.min(theta, TWO_PI);
+        rCtx.fillStyle = '#10b981';
+        rCtx.fillRect(padL + 6 * pxPerRad, yArc, (s1 - 6) * pxPerRad, barH);
+      }
+
+      // π and 2π vertical dashed markers on ruler
+      const piX = padL + Math.PI * pxPerRad;
+      const twoPiX = padL + TWO_PI * pxPerRad;
+      rCtx.save();
+      rCtx.setLineDash([3, 3]);
+      rCtx.strokeStyle = '#10b981';
+      rCtx.lineWidth = 1.3;
+      rCtx.beginPath();
+      rCtx.moveTo(piX, 8); rCtx.lineTo(piX, h - 8);
+      rCtx.moveTo(twoPiX, 8); rCtx.lineTo(twoPiX, h - 8);
+      rCtx.stroke();
+      rCtx.restore();
+
+      rCtx.fillStyle = '#047857';
+      rCtx.font = '700 10px ui-monospace, monospace';
+      rCtx.textAlign = 'center';
+      rCtx.fillText('π (3.14r)', piX, h - 7);
+      rCtx.fillText('2π (6.28r)', twoPiX - 8, h - 7);
+
+      // Bottom Track: Reference 1 Radius (Amber)
+      const yRef = 46;
+      const refH = 18;
+      rCtx.fillStyle = '#b45309';
+      rCtx.font = '700 11px -apple-system, BlinkMacSystemFont, sans-serif';
+      rCtx.textAlign = 'right';
+      rCtx.fillText('基準 1r', padL - 8, yRef + refH / 2);
+
+      rCtx.fillStyle = '#f59e0b';
+      rCtx.beginPath();
+      rCtx.roundRect(padL, yRef, pxPerRad, refH, 5);
+      rCtx.fill();
+
+      rCtx.fillStyle = '#ffffff';
+      rCtx.font = '700 11px ui-monospace, monospace';
+      rCtx.textAlign = 'center';
+      rCtx.fillText(`1r = ${state.r.toFixed(1)}`, padL + pxPerRad / 2, yRef + refH / 2 + 0.5);
+    }
+
+    function drawAll() {
+      drawMainCanvas();
+      drawRulerCanvas();
+    }
+
+    /* ============================================================
+       6. LIVE UI & CONCEPT TABS UPDATES
+    ============================================================ */
+    function updateAllUI() {
+      const { theta, r } = state;
+      const deg = (theta * 180) / Math.PI;
+      const s = r * theta;
+      const area = 0.5 * r * r * theta;
+
+      sliderTheta.value = theta;
+      sliderR.value = r;
+
+      document.getElementById('readout-theta').textContent = `${fmt(theta, 3)} rad (${deg.toFixed(2)}°)`;
+      document.getElementById('readout-r').textContent = `${r.toFixed(1)} 單位`;
+
+      document.getElementById('m-rad').textContent = `${fmt(theta, 3)} rad`;
+      document.getElementById('m-pi').textContent = formatExactPi(theta);
+      document.getElementById('m-deg').textContent = `${deg.toFixed(2)}°`;
+      document.getElementById('m-arc').textContent = fmt(s, 3);
+      document.getElementById('m-arc-sub').textContent = `${r.toFixed(1)} × ${fmt(theta, 3)}`;
+      document.getElementById('m-area').textContent = fmt(area, 3);
+      document.getElementById('ruler-ratio-pill').textContent = `θ = s / r = ${fmt(s, 2)} / ${r.toFixed(1)} = ${fmt(theta, 3)} rad`;
+
+      // Tab 1: Live Fraction Display
+      document.getElementById('live-frac-card').innerHTML = `
+        θ =
+        <span class="frac"><span class="num" style="color: var(--c-indigo);">s</span><span class="den" style="color: var(--c-amber-dark);">r</span></span> =
+        <span class="frac"><span class="num" style="color: var(--c-indigo);">${fmt(s, 3)}</span><span class="den" style="color: var(--c-amber-dark);">${r.toFixed(1)}</span></span> =
+        <span style="color: var(--c-indigo);">${fmt(theta, 3)} rad</span>
+      `;
+
+      // Tab 2: Calculus Verification Table (handle θ = 0 cleanly!)
+      const sinV = Math.sin(theta);
+      document.getElementById('c-rad-in').textContent = theta.toFixed(4);
+      document.getElementById('c-rad-sin').textContent = sinV.toFixed(4);
+      document.getElementById('c-deg-in').textContent = `${deg.toFixed(2)}°`;
+      document.getElementById('c-deg-sin').textContent = sinV.toFixed(4);
+
+      if (theta < 1e-5) {
+        document.getElementById('c-rad-ratio').textContent = '→ 1 (Limit)';
+        document.getElementById('c-deg-ratio').textContent = '→ 0.01745 (π/180)';
+      } else {
+        document.getElementById('c-rad-ratio').textContent = (sinV / theta).toFixed(4);
+        document.getElementById('c-deg-ratio').textContent = (sinV / deg).toFixed(5);
+      }
+
+      drawAll();
+    }
+
+    /* ============================================================
+       7. ANIMATION LOOP (1 rad Curl & Wrap to π)
+    ============================================================ */
+    function startAnimation(mode) {
+      state.animMode = mode;
+      state.animStart = performance.now();
+      state.animProgress = 0;
+      btnAnim1.disabled = true;
+      btnAnimPi.disabled = true;
+    }
+
+    function tick(now) {
+      if (state.animMode === 'wrap1') {
+        const dur = 2400; // ms
+        const elapsed = now - state.animStart;
+        state.animProgress = Math.min(elapsed / dur, 1);
+        drawMainCanvas();
+
+        if (state.animProgress >= 1) {
+          state.animMode = null;
+          state.theta = 1.0;
+          btnAnim1.disabled = false;
+          btnAnimPi.disabled = false;
+          updateAllUI();
+        }
+      } else if (state.animMode === 'wrapPi') {
+        const dur = 3200; // ms
+        const elapsed = now - state.animStart;
+        const p = Math.min(elapsed / dur, 1);
+        state.theta = easeInOutCubic(p) * Math.PI;
+        updateAllUI();
+
+        if (p >= 1) {
+          state.animMode = null;
+          state.theta = Math.PI;
+          btnAnim1.disabled = false;
+          btnAnimPi.disabled = false;
+          updateAllUI();
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    /* ============================================================
+       8. DIRECT POINTER DRAGGING ON CIRCLE
+    ============================================================ */
+    function updateAngleFromPointer(clientX, clientY) {
+      if (state.animMode) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const { cx, cy } = getCircleMetrics();
+      let ang = Math.atan2(-(py - cy), px - cx);
+      if (ang < 0) ang += TWO_PI;
+      state.theta = ang;
+      updateAllUI();
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      state.isDragging = true;
+      wrapper.classList.add('dragging');
+      updateAngleFromPointer(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (state.isDragging) updateAngleFromPointer(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', () => {
+      state.isDragging = false;
+      wrapper.classList.remove('dragging');
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        e.preventDefault();
+        state.isDragging = true;
+        updateAngleFromPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.isDragging && e.touches.length === 1) {
+        e.preventDefault();
+        updateAngleFromPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => { state.isDragging = false; });
+
+    /* ============================================================
+       9. MENTAL DRILL ENGINE (π = 180°)
+    ============================================================ */
+    const DRILL_BANK = [
+      { deg: '30°', rad: 'π/6', hint: '180° ÷ 6 = 30° → π/6' },
+      { deg: '45°', rad: 'π/4', hint: '180° ÷ 4 = 45° → π/4' },
+      { deg: '60°', rad: 'π/3', hint: '180° ÷ 3 = 60° → π/3' },
+      { deg: '90°', rad: 'π/2', hint: '180° ÷ 2 = 90° → π/2' },
+      { deg: '120°', rad: '2π/3', hint: '2 × (180° ÷ 3) = 2 × 60° = 120° → 2π/3' },
+      { deg: '135°', rad: '3π/4', hint: '3 × (180° ÷ 4) = 3 × 45° = 135° → 3π/4' },
+      { deg: '150°', rad: '5π/6', hint: '5 × (180° ÷ 6) = 5 × 30° = 150° → 5π/6' },
+      { deg: '270°', rad: '3π/2', hint: '3 × (180° ÷ 2) = 3 × 90° = 270° → 3π/2' },
+      { deg: '300°', rad: '5π/3', hint: '5 × (180° ÷ 3) = 5 × 60° = 300° → 5π/3' }
+    ];
+
+    function nextDrillQuestion() {
+      state.drillAnswered = false;
+      const item = DRILL_BANK[Math.floor(Math.random() * DRILL_BANK.length)];
+      const degToRad = Math.random() < 0.5;
+      state.currentDrill = { item, degToRad };
+
+      document.getElementById('drill-q-label').textContent = degToRad
+        ? '將角度換算為弧度 (Degrees → Radians)'
+        : '將弧度換算為角度 (Radians → Degrees)';
+      document.getElementById('drill-q-main').textContent = degToRad ? item.deg : item.rad;
+
+      // Pick 3 unique distractors
+      const correctAns = degToRad ? item.rad : item.deg;
+      const pool = DRILL_BANK.map((x) => (degToRad ? x.rad : x.deg)).filter((v) => v !== correctAns);
+      pool.sort(() => Math.random() - 0.5);
+      const options = [correctAns, ...pool.slice(0, 3)].sort(() => Math.random() - 0.5);
+
+      const optContainer = document.getElementById('drill-options');
+      optContainer.innerHTML = '';
+      options.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.className = 'drill-opt-btn';
+        btn.textContent = opt;
+        btn.addEventListener('click', () => handleDrillAnswer(btn, opt, correctAns, item.hint));
+        optContainer.appendChild(btn);
+      });
+
+      const fb = document.getElementById('drill-feedback');
+      fb.classList.add('hidden');
+    }
+
+    function handleDrillAnswer(clickedBtn, chosen, correct, hint) {
+      if (state.drillAnswered) return;
+      state.drillAnswered = true;
+      state.drillTotal += 1;
+
+      const isRight = chosen === correct;
+      if (isRight) state.drillScore += 1;
+
+      document.getElementById('drill-score').textContent = `${state.drillScore} / ${state.drillTotal}`;
+
+      document.querySelectorAll('.drill-opt-btn').forEach((btn) => {
+        btn.disabled = true;
+        if (btn.textContent === correct) btn.classList.add('correct');
+        else if (btn === clickedBtn && !isRight) btn.classList.add('wrong');
+      });
+
+      const fb = document.getElementById('drill-feedback');
+      fb.className = `drill-feedback ${isRight ? 'ok' : 'err'}`;
+      fb.innerHTML = isRight
+        ? `<strong>🎉 答對了！</strong>心算拆解：<span class="mono">${hint}</span>`
+        : `<strong>💡 正確答案是 ${correct}</strong><br />心算拆解：<span class="mono">${hint}</span>`;
+      fb.classList.remove('hidden');
+    }
+
+    /* ============================================================
+       10. EVENT LISTENERS & INIT
+    ============================================================ */
+    sliderTheta.addEventListener('input', (e) => {
+      if (state.animMode) return;
+      state.theta = parseFloat(e.target.value);
+      updateAllUI();
+    });
+
+    sliderR.addEventListener('input', (e) => {
+      state.r = parseFloat(e.target.value);
+      updateAllUI();
+    });
+
+    btnAnim1.addEventListener('click', () => startAnimation('wrap1'));
+    btnAnimPi.addEventListener('click', () => startAnimation('wrapPi'));
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.animMode) return;
+        state.theta = parseFloat(btn.dataset.rad);
+        updateAllUI();
+      });
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        ['def', 'calc', 'drill'].forEach((id) => {
+          document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== t);
+        });
+      });
+    });
+
+    document.getElementById('chk-sin-overlay').addEventListener('change', (e) => {
+      state.showSinOverlay = e.target.checked;
+      drawMainCanvas();
+    });
+
+    document.getElementById('btn-small-angle').addEventListener('click', () => {
+      if (state.animMode) return;
+      state.theta = 0.15;
+      state.showSinOverlay = true;
+      document.getElementById('chk-sin-overlay').checked = true;
+      updateAllUI();
+    });
+
+    document.getElementById('drill-next-btn').addEventListener('click', nextDrillQuestion);
+
+    window.addEventListener('resize', resizeAllCanvases);
+    window.onload = function () {
+      nextDrillQuestion();
+      updateAllUI();
+      resizeAllCanvases();
+      requestAnimationFrame(tick);
+    };
+  </script>
+</body>
+</html>
